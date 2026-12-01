@@ -114,7 +114,10 @@ fun PureShrinkScreen() {
     var activeJob by remember { mutableStateOf<Job?>(null) }
 
     var serverUrl by remember {
-        mutableStateOf(prefs.getString("server_url", "http://192.168.1.100:8787") ?: "http://192.168.1.100:8787")
+        mutableStateOf(prefs.getString("server_url", "http://10.109.171.177:8787") ?: "http://10.109.171.177:8787")
+    }
+    var useLiveWebMode by remember {
+        mutableStateOf(prefs.getBoolean("use_live_web_mode", true))
     }
     var showServerDialog by remember { mutableStateOf(false) }
 
@@ -167,10 +170,57 @@ fun PureShrinkScreen() {
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(paddingValues)
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf(
+                        true to "النسخة الحية (تحديث تلقائي)",
+                        false to "محلي (بدون إنترنت)"
+                    ).forEach { (isWeb, label) ->
+                        val selected = useLiveWebMode == isWeb
+                        Surface(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable(enabled = uiState !is CompressionUiState.Running) {
+                                    useLiveWebMode = isWeb
+                                    prefs.edit().putBoolean("use_live_web_mode", isWeb).apply()
+                                },
+                            color = if (selected) CyanAccent.copy(alpha = 0.16f) else CardDark,
+                            border = BorderStroke(1.dp, if (selected) CyanAccent else CardBorder),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier.padding(vertical = 9.dp, horizontal = 8.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = label,
+                                    color = if (selected) TextPrimary else TextMuted,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (useLiveWebMode) {
+                    WebWrapperScreen(serverUrl = serverUrl)
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
                 // 1. Media Kind Selector
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -570,6 +620,8 @@ fun PureShrinkScreen() {
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
+                    }
+                }
             }
         }
 
