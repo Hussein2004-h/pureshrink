@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="PureShrink" />
+  <meta name="theme-color" content="#090e1a" />
+  <link rel="manifest" href="/static/manifest.json" />
+  <link rel="apple-touch-icon" href="/static/icon.svg" />
+  <link rel="icon" href="/static/icon.svg" type="image/svg+xml" />
+  <title>PureShrink — ضغط الفيديو والـ PDF بدون فقدان الجودة</title>
+  <style>
+    :root {
+      --bg: #090e1a;
+      --card: #131b2e;
+      --card-hover: #18233b;
+      --border: #23304c;
+      --emerald: #10b981;
+      --cyan: #38bdf8;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --danger: #f87171;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top center, rgba(16,185,129,0.09), transparent 45%), var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: env(safe-area-inset-top) 16px env(safe-area-inset-bottom) 16px;
+    }
+    .container {
+      max-width: 640px;
+      margin: 0 auto;
+      padding: 24px 0 48px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .header { text-align: center; padding: 8px 0; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--emerald);
+      background: rgba(16,185,129,0.12);
+      border: 1px solid rgba(16,185,129,0.3);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    .header h1 {
+      margin: 0;
+      font-size: 28px;
+      letter-spacing: -0.3px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+    .header p { margin: 6px 0 0; font-size: 14px; color: var(--muted); }
+    .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .tab {
+      background: var(--card);
+      border: 1.5px solid var(--border);
+      color: var(--muted);
+      border-radius: 14px;
+      padding: 14px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .tab:hover { background: var(--card-hover); }
+    .tab.active {
+      background: rgba(16,185,129,0.16);
+      border-color: var(--emerald);
+      color: var(--text);
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+    }
+    .dropzone {
+      border: 1.5px dashed var(--border);
+      transition: 0.18s;
+      cursor: pointer;
+    }
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--cyan);
+      background: rgba(56,189,248,0.08);
+    }
+    .picker-label {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      cursor: pointer;
+    }
+    .picker-icon {
+      width: 52px;
+      height: 52px;
+      border-radius: 14px;
+      background: rgba(56,189,248,0.14);
+      display: grid;
+      place-items: center;
+      color: var(--cyan);
+      font-size: 24px;
+      flex-shrink: 0;
+    }
+    .picker-title { font-size: 15px; font-weight: 600; word-break: break-word; }
+    .picker-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+    .section-title { font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 8px; }
+    .options { display: flex; flex-direction: column; gap: 8px; }
+    .opt {
+      text-align: right;
+      background: var(--card);
+      border: 1.2px solid var(--border);
+      border-radius: 14px;
+      padding: 13px 15px;
+      color: var(--text);
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .opt:hover { background: var(--card-hover); }
+    .opt.active { background: rgba(16,185,129,0.12); border-color: var(--emerald); }
+    .opt-title { font-size: 14px; font-weight: 600; }
+    .opt-desc { font-size: 12px; color: var(--muted); margin-top: 3px; line-height: 1.5; }
+    .btn-primary {
+      width: 100%;
+      height: 54px;
+      border: none;
+      border-radius: 14px;
+      background: var(--emerald);
+      color: #04130d;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .btn-primary:hover:not(:disabled) { filter: brightness(1.07); }
+    .btn-primary:disabled { background: #1e293b; color: var(--muted); cursor: not-allowed; }
+    .progress-wrap { display: none; flex-direction: column; gap: 10px; }
+    .progress-wrap.show { display: flex; }
+    .bar-bg { width: 100%; height: 9px; background: #1e293b; border-radius: 8px; overflow: hidden; }
+    .bar-fill { height: 100%; width: 0%; background: var(--emerald); transition: width 0.2s; }
+    .cancel-btn {
+      align-self: flex-end;
+      background: transparent;
+      border: none;
+      color: var(--danger);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .result-card {
+      display: none;
+      border-color: rgba(16,185,129,0.75);
+      background: linear-gradient(180deg, rgba(16,185,129,0.12), var(--card));
+    }
+    .result-card.show { display: block; }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 14px 0; }
+    .stat-k { font-size: 11px; color: var(--muted); }
+    .stat-v { font-size: 15px; font-weight: 700; margin-top: 3px; }
+    .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+    .btn-sec {
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: rgba(56,189,248,0.12);
+      color: var(--cyan);
+      font-size: 14px;
+      font-weight: 600;
+      text-align: center;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .btn-save {
+      background: rgba(16,185,129,0.18);
+      color: var(--emerald);
+      border-color: rgba(16,185,129,0.35);
+    }
+    .err-card {
+      display: none;
+      background: #2b141a;
+      border-color: rgba(248,113,113,0.5);
+      color: #fecaca;
+      font-size: 13px;
+    }
+    .err-card.show { display: block; }
+    .tip { font-size: 12px; color: var(--muted); text-align: center; line-height: 1.6; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="badge" id="serverStatus">● جاري فحص السيرفر...</div>
+      <h1><span>🗜️</span><span>PureShrink Web</span></h1>
+      <p>موقع ضغط الفيديو وملفات PDF بأعلى جودة ممكنة (للآيفون والأندرويد والكمبيوتر)</p>
+    </div>
+
+    <div class="tabs">
+      <button class="tab active" id="tabVideo" onclick="setKind('video')">🎬 ضغط فيديو</button>
+      <button class="tab" id="tabPdf" onclick="setKind('pdf')">📄 ضغط PDF</button>
+    </div>
+
+    <div class="card dropzone" id="dropzone">
+      <label class="picker-label" for="fileInput">
+        <div class="picker-icon">📁</div>
+        <div>
+          <div class="picker-title" id="fileName">اضغط لاختيار فيديو أو اسحبه وأفلته هنا</div>
+          <div class="picker-sub" id="fileSize">يدعم جميع صيغ الفيديو (MP4, MOV, MKV) وملفات PDF</div>
+        </div>
+      </label>
+      <input id="fileInput" type="file" accept="video/*" hidden />
+    </div>
+
+    <div>
+      <div class="section-title">مستوى الضغط والجودة</div>
+      <div class="options" id="modeOptions"></div>
+    </div>
+
+    <button class="btn-primary" id="startBtn" disabled onclick="startCompress()">ابدأ الضغط الآن</button>
+
+    <div class="card progress-wrap" id="progressCard">
+      <div style="display:flex;justify-content:space-between;font-size:13px;">
+        <span id="progressText">جاري الرفع...</span>
+        <span id="progressPct" style="color:var(--emerald);font-weight:700;">0%</span>
+      </div>
+      <div class="bar-bg"><div class="bar-fill" id="progressBar"></div></div>
+      <button class="cancel-btn" onclick="cancelUpload()">إلغاء العملية</button>
+    </div>
+
+    <div class="card err-card" id="errorCard"></div>
+
+    <div class="card result-card" id="resultCard">
+      <div style="font-weight:700;font-size:17px;" id="resultHeadline">تم الضغط!</div>
+      <div class="stats">
+        <div><div class="stat-k">الحجم الأصلي</div><div class="stat-v" id="origSize">-</div></div>
+        <div><div class="stat-k">الحجم الجديد</div><div class="stat-v" style="color:var(--emerald)" id="newSize">-</div></div>
+        <div><div class="stat-k">نسبة التوفير</div><div class="stat-v" id="savedPct">-</div></div>
+      </div>
+      <div style="font-size:12px;color:var(--muted);" id="engineInfo"></div>
+      <div class="actions">
+        <a class="btn-sec btn-save" id="downloadLink" download>⬇️ تحميل الملف</a>
+        <button class="btn-sec" id="shareBtn" onclick="shareResult()">📤 مشاركة / حفظ بالصور</button>
+      </div>
+    </div>
+
+    <div class="tip">
+      📱 <b>على الآيفون (iOS):</b> افتح هذا الموقع في Safari ثم اضغط زر المشاركة ← <b>إضافة إلى الشاشة الرئيسية</b> ليصبح تطبيقاً مستقلاً.
+    </div>
+  </div>
+
+  <script>
+    let currentKind = 'video';
+    let currentMode = 'visually_lossless';
+    let selectedFile = null;
+    let lastBlob = null;
+    let lastFileName = 'compressed';
+    let activeXhr = null;
+
+    const videoModes = [
+      { id: 'visually_lossless', title: 'نفس الجودة للعين (موصى به)', desc: 'تحويل ذكي إلى HEVC (CRF 18) لتقليص 40%–75% بدون فرق ملحوظ' },
+      { id: 'ultra_hevc', title: 'ضغط فائق HEVC (أقل مساحة)', desc: 'ضغط أعمق للفيديوهات الكبيرة مع الحفاظ على وضوح ممتاز' },
+      { id: 'remux_lossless', title: 'بدون مساس بالبيانات (Lossless Remux)', desc: 'إعادة تغليف سريعة وحذف البيانات الوصفية بدون إعادة ترميز' }
+    ];
+    const pdfModes = [
+      { id: 'visually_lossless', title: 'نفس الجودة للعين (موصى به)', desc: 'تنظيف PDF + ضغط ذكي للصور الكبيرة مع إبقاء النصوص Vector حادة 100%' },
+      { id: 'true_lossless', title: 'بدون مساس بالبيانات (True Lossless)', desc: 'تنظيف البنية واختصار الخطوط وضغط الجداول بدون أي لمس للصور' }
+    ];
+
+    function fmtBytes(b) {
+      if (!b || b <= 0) return '0 B';
+      const u = ['B','KB','MB','GB'];
+      const i = Math.min(Math.floor(Math.log(b) / Math.log(1024)), 3);
+      return (b / Math.pow(1024, i)).toFixed(i === 0 ? 0 : 2) + ' ' + u[i];
+    }
+
+    function renderModes() {
+      const list = currentKind === 'video' ? videoModes : pdfModes;
+      if (!list.some(m => m.id === currentMode)) currentMode = list[0].id;
+      const box = document.getElementById('modeOptions');
+      box.innerHTML = '';
+      list.forEach(m => {
+        const btn = document.createElement('button');
+        btn.className = 'opt' + (m.id === currentMode ? ' active' : '');
+        btn.innerHTML = `<div class="opt-title">${m.title}</div><div class="opt-desc">${m.desc}</div>`;
+        btn.onclick = () => { currentMode = m.id; renderModes(); };
+        box.appendChild(btn);
+      });
+    }
+
+    function setKind(kind) {
+      currentKind = kind;
+      selectedFile = null;
+      document.getElementById('tabVideo').classList.toggle('active', kind === 'video');
+      document.getElementById('tabPdf').classList.toggle('active', kind === 'pdf');
+      const inp = document.getElementById('fileInput');
+      inp.value = '';
+      inp.accept = kind === 'video' ? 'video/*' : 'application/pdf,.pdf';
+      document.getElementById('fileName').textContent = kind === 'video'
+        ? 'اضغط لاختيار فيديو أو اسحبه وأفلته هنا'
+        : 'اضغط لاختيار ملف PDF أو اسحبه وأفلته هنا';
+      document.getElementById('fileSize').textContent = kind === 'video'
+        ? 'يدعم جميع صيغ الفيديو (MP4, MOV, MKV)'
+        : 'يدعم جميع ملفات PDF النصية والمصورة';
+      document.getElementById('startBtn').disabled = true;
+      hideResults();
+      renderModes();
+    }
+
+    function selectFile(f) {
+      if (!f) return;
+      if (f.name.toLowerCase().endsWith('.pdf') && currentKind !== 'pdf') {
+        setKind('pdf');
+      } else if (f.type.startsWith('video/') && currentKind !== 'video') {
+        setKind('video');
+      }
+      selectedFile = f;
+      document.getElementById('fileName').textContent = f.name;
+      document.getElementById('fileSize').textContent = 'الحجم الأصلي: ' + fmtBytes(f.size);
+      document.getElementById('startBtn').disabled = false;
+      hideResults();
+    }
+
+    function hideResults() {
+      document.getElementById('resultCard').classList.remove('show');
+      document.getElementById('errorCard').classList.remove('show');
+    }
+
+    document.getElementById('fileInput').addEventListener('change', (e) => {
+      selectFile(e.target.files[0]);
+    });
+
+    const dz = document.getElementById('dropzone');
+    ['dragenter', 'dragover'].forEach(ev => dz.addEventListener(ev, (e) => {
+      e.preventDefault();
+      dz.classList.add('dragover');
+    }));
+    ['dragleave', 'drop'].forEach(ev => dz.addEventListener(ev, (e) => {
+      e.preventDefault();
+      dz.classList.remove('dragover');
+    }));
+    dz.addEventListener('drop', (e) => {
+      const f = e.dataTransfer?.files?.[0];
+      if (f) selectFile(f);
+    });
+
+    function startCompress() {
+      if (!selectedFile) return;
+      hideResults();
+      const progCard = document.getElementById('progressCard');
+      const progBar = document.getElementById('progressBar');
+      const progText = document.getElementById('progressText');
+      const progPct = document.getElementById('progressPct');
+      const startBtn = document.getElementById('startBtn');
+
+      progCard.classList.add('show');
+      startBtn.disabled = true;
+      progBar.style.width = '4%';
+      progText.textContent = 'جاري الرفع للسيرفر...';
+      progPct.textContent = '4%';
+
+      const form = new FormData();
+      form.append('mode', currentMode);
+      form.append('file', selectedFile);
+
+      const xhr = new XMLHttpRequest();
+      activeXhr = xhr;
+      xhr.open('POST', currentKind === 'video' ? '/api/compress/video' : '/api/compress/pdf', true);
+      xhr.responseType = 'blob';
+
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable) {
+          const pct = Math.max(4, Math.round((e.loaded / e.total) * 55));
+          progBar.style.width = pct + '%';
+          progPct.textContent = pct + '%';
+          progText.textContent = pct < 55 ? 'جاري الرفع للسيرفر...' : 'السيرفر يعالج الملف بأقصى جودة...';
+        }
+      };
+
+      xhr.onload = () => {
+        activeXhr = null;
+        progCard.classList.remove('show');
+        startBtn.disabled = false;
+        if (xhr.status >= 200 && xhr.status < 300) {
+          lastBlob = xhr.response;
+          const orig = Number(xhr.getResponseHeader('X-Original-Size') || selectedFile.size);
+          const comp = Number(xhr.getResponseHeader('X-Compressed-Size') || lastBlob.size);
+          const saved = xhr.getResponseHeader('X-Saved-Percent') || '0';
+          const already = xhr.getResponseHeader('X-Already-Optimized') === 'true';
+          const engine = xhr.getResponseHeader('X-Engine-Used') || 'server';
+
+          const ext = currentKind === 'video' ? 'mp4' : 'pdf';
+          const stem = selectedFile.name.replace(/\.[^.]+$/, '');
+          lastFileName = `${stem}_compressed.${ext}`;
+
+          const url = URL.createObjectURL(lastBlob);
+          const dl = document.getElementById('downloadLink');
+          dl.href = url;
+          dl.download = lastFileName;
+
+          document.getElementById('resultHeadline').textContent = already
+            ? 'الملف مضغوط مسبقاً بأفضل حجم ممكن'
+            : `تم توفير ${saved}% من المساحة!`;
+          document.getElementById('origSize').textContent = fmtBytes(orig);
+          document.getElementById('newSize').textContent = fmtBytes(comp);
+          document.getElementById('savedPct').textContent = saved + '%';
+          document.getElementById('engineInfo').textContent = 'المحرك: ' + engine;
+          document.getElementById('resultCard').classList.add('show');
+        } else {
+          const err = document.getElementById('errorCard');
+          err.textContent = 'فشل الضغط (رمز الخطأ ' + xhr.status + ')';
+          err.classList.add('show');
+        }
+      };
+
+      xhr.onerror = () => {
+        activeXhr = null;
+        progCard.classList.remove('show');
+        startBtn.disabled = false;
+        const err = document.getElementById('errorCard');
+        err.textContent = 'تعذر الاتصال بالسيرفر.';
+        err.classList.add('show');
+      };
+
+      xhr.send(form);
+    }
+
+    function cancelUpload() {
+      if (activeXhr) {
+        activeXhr.abort();
+        activeXhr = null;
+      }
+      document.getElementById('progressCard').classList.remove('show');
+      document.getElementById('startBtn').disabled = !selectedFile;
+    }
+
+    async function shareResult() {
+      if (!lastBlob) return;
+      const mime = currentKind === 'video' ? 'video/mp4' : 'application/pdf';
+      const file = new File([lastBlob], lastFileName, { type: mime });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file], title: lastFileName });
+          return;
+        } catch (_) {}
+      }
+      document.getElementById('downloadLink').click();
+    }
+
+    fetch('/api/health')
+      .then(r => r.json())
+      .then(d => {
+        const el = document.getElementById('serverStatus');
+        el.textContent = `● السيرفر متصل • FFmpeg ${d.ffmpeg_available ? 'جاهز' : 'غير متوفر'}${d.local_ip ? ' • ' + d.local_ip + ':8787' : ''}`;
+      })
+      .catch(() => {
+        const el = document.getElementById('serverStatus');
+        el.textContent = '● غير متصل بالسيرفر';
+        el.style.color = 'var(--danger)';
+      });
+
+    renderModes();
+  </script>
+</body>
+</html>

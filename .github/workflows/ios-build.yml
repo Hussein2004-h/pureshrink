@@ -1,0 +1,48 @@
+name: Build iOS IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+    paths:
+      - 'ios_app/**'
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        working-directory: ios_app
+        run: xcodegen generate
+
+      - name: Build unsigned Archive
+        working-directory: ios_app
+        run: |
+          xcodebuild -project PureShrink.xcodeproj \
+            -scheme PureShrink \
+            -configuration Release \
+            -sdk iphoneos \
+            -archivePath build/PureShrink.xcarchive \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            archive
+
+      - name: Package unsigned IPA
+        working-directory: ios_app
+        run: |
+          mkdir -p build/Payload
+          cp -r build/PureShrink.xcarchive/Products/Applications/PureShrink.app build/Payload/
+          cd build && zip -r PureShrink-unsigned.ipa Payload
+
+      - name: Upload IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PureShrink-iOS-IPA
+          path: ios_app/build/PureShrink-unsigned.ipa

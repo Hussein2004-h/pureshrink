@@ -1,0 +1,21 @@
+# Android build outputs
+android_app/.gradle/
+android_app/build/
+android_app/app/build/
+android_app/local.properties
+*.apk
+*.iml
+.idea/
+
+# iOS generated/build outputs
+ios_app/build/
+ios_app/*.xcodeproj/
+ios_app/*.xcworkspace/
+
+# Python backend
+backend/__pycache__/
+*.pyc
+.venv/
+venv/
+.DS_Store
+Thumbs.db
