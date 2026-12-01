@@ -4,7 +4,8 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct ContentView: View {
-    @AppStorage("server_url") private var serverUrl: String = "http://192.168.1.100:8787"
+    @AppStorage("server_url") private var serverUrl: String = "http://10.109.171.177:8787"
+    @AppStorage("use_live_web_mode") private var useLiveWebMode: Bool = true
 
     @State private var mediaKind: MediaKind = .video
     @State private var executionEngine: ExecutionEngine = .onDevice
@@ -31,16 +32,32 @@ struct ContentView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 16) {
-                    mediaKindPicker
-                    filePickerCard
-                    engineSection
-                    qualitySection
-                    compressButton
-                    statusSection
+            VStack(spacing: 0) {
+                Picker("الوضع", selection: $useLiveWebMode) {
+                    Text("النسخة الحية (تحديث تلقائي)").tag(true)
+                    Text("محلي (بدون إنترنت)").tag(false)
                 }
-                .padding(16)
+                .pickerStyle(.segmented)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 8)
+                .background(bgDark)
+
+                if useLiveWebMode {
+                    WebWrapperView(serverUrl: serverUrl)
+                } else {
+                    ScrollView {
+                        VStack(spacing: 16) {
+                            mediaKindPicker
+                            filePickerCard
+                            engineSection
+                            qualitySection
+                            compressButton
+                            statusSection
+                        }
+                        .padding(16)
+                    }
+                    .background(bgDark.ignoresSafeArea())
+                }
             }
             .background(bgDark.ignoresSafeArea())
             .navigationBarTitleDisplayMode(.inline)

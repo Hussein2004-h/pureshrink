@@ -56,12 +56,30 @@ def get_local_ip() -> str:
         return "127.0.0.1"
 
 
+WEB_APP_VERSION = "1.1.0"
+
+
 @app.get("/")
 def web_app() -> FileResponse:
     index_file = STATIC_DIR / "index.html"
     if not index_file.is_file():
         raise HTTPException(status_code=404, detail="Web UI not found.")
-    return FileResponse(str(index_file), media_type="text/html")
+    return FileResponse(
+        str(index_file),
+        media_type="text/html",
+        headers={"Cache-Control": "no-cache, no-store, must-revalidate"},
+    )
+
+
+@app.get("/api/version")
+def get_version() -> JSONResponse:
+    return JSONResponse(
+        {
+            "version": WEB_APP_VERSION,
+            "notes": "تحديث واجهة الويب والتوافق المباشر مع تطبيق iOS",
+        },
+        headers={"Cache-Control": "no-cache, no-store, must-revalidate"},
+    )
 
 
 @app.get("/api/health")

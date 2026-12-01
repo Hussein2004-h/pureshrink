@@ -204,6 +204,11 @@
       <p>موقع ضغط الفيديو وملفات PDF بأعلى جودة ممكنة (للآيفون والأندرويد والكمبيوتر)</p>
     </div>
 
+    <div class="card" id="updateBanner" style="display:none;border-color:var(--cyan);background:rgba(56,189,248,0.12);justify-content:space-between;align-items:center;gap:10px;">
+      <div style="font-size:13px;font-weight:600;color:var(--cyan);" id="updateText">✨ يتوفر تحديث جديد للتطبيق</div>
+      <button class="btn-sec" style="padding:7px 14px;flex-shrink:0;" onclick="applyWebUpdate()">حدّث الآن</button>
+    </div>
+
     <div class="tabs">
       <button class="tab active" id="tabVideo" onclick="setKind('video')">🎬 ضغط فيديو</button>
       <button class="tab" id="tabPdf" onclick="setKind('pdf')">📄 ضغط PDF</button>
@@ -445,6 +450,18 @@
     async function shareResult() {
       if (!lastBlob) return;
       const mime = currentKind === 'video' ? 'video/mp4' : 'application/pdf';
+      if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.nativeSave) {
+        const reader = new FileReader();
+        reader.onload = () => {
+          window.webkit.messageHandlers.nativeSave.postMessage({
+            filename: lastFileName,
+            mimeType: mime,
+            dataUrl: reader.result
+          });
+        };
+        reader.readAsDataURL(lastBlob);
+        return;
+      }
       const file = new File([lastBlob], lastFileName, { type: mime });
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
         try {
@@ -453,6 +470,26 @@
         } catch (_) {}
       }
       document.getElementById('downloadLink').click();
+    }
+
+    let loadedVersion = null;
+    function checkVersion() {
+      fetch('/api/version?t=' + Date.now(), { cache: 'no-store' })
+        .then(r => r.json())
+        .then(v => {
+          if (!loadedVersion) {
+            loadedVersion = v.version;
+          } else if (v.version && v.version !== loadedVersion) {
+            const banner = document.getElementById('updateBanner');
+            document.getElementById('updateText').textContent = `✨ يتوفر تحديث جديد (${v.version})`;
+            banner.style.display = 'flex';
+          }
+        })
+        .catch(() => {});
+    }
+
+    function applyWebUpdate() {
+      window.location.replace('/?v=' + Date.now());
     }
 
     fetch('/api/health')
@@ -467,6 +504,8 @@
         el.style.color = 'var(--danger)';
       });
 
+    checkVersion();
+    setInterval(checkVersion, 30000);
     renderModes();
   </script>
 </body>
