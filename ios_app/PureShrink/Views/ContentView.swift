@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 
 struct ContentView: View {
     @AppStorage("server_url") private var serverUrl: String = "http://10.109.171.177:8787"
-    @AppStorage("use_live_web_mode") private var useLiveWebMode: Bool = true
+    @AppStorage("use_live_web_mode") private var useLiveWebMode: Bool = false
 
     @State private var mediaKind: MediaKind = .video
     @State private var executionEngine: ExecutionEngine = .onDevice
@@ -33,15 +33,6 @@ struct ContentView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                Picker("الوضع", selection: $useLiveWebMode) {
-                    Text("النسخة الحية (تحديث تلقائي)").tag(true)
-                    Text("محلي (بدون إنترنت)").tag(false)
-                }
-                .pickerStyle(.segmented)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
-                .background(bgDark)
-
                 if useLiveWebMode {
                     WebWrapperView(serverUrl: serverUrl)
                 } else {
