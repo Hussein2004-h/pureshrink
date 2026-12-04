@@ -1,4 +1,5 @@
 import io
+import json
 import os
 import shutil
 import socket
@@ -8,6 +9,7 @@ import uuid
 from pathlib import Path
 from typing import Literal
 
+import converters
 import pymupdf
 from fastapi import BackgroundTasks, FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
@@ -56,7 +58,7 @@ def get_local_ip() -> str:
         return "127.0.0.1"
 
 
-WEB_APP_VERSION = "1.1.0"
+WEB_APP_VERSION = "2.0.0"
 
 
 @app.get("/")
@@ -365,6 +367,186 @@ async def compress_pdf(
         engine=engine,
         work_dir=work_dir,
         background_tasks=background_tasks,
+    )
+
+
+def _converted_response(
+    output_path: Path,
+    download_name: str,
+    media_type: str,
+    engine: str,
+    orig_size: int,
+    work_dir: str,
+    background_tasks: BackgroundTasks,
+) -> FileResponse:
+    out_size = output_path.stat().st_size if output_path.exists() else 0
+    background_tasks.add_task(cleanup_dir, work_dir)
+    return FileResponse(
+        path=str(output_path),
+        media_type=media_type,
+        filename=download_name,
+        headers={
+            "X-Original-Size": str(orig_size),
+            "X-Compressed-Size": str(out_size),
+            "X-Saved-Percent": "0.00",
+            "X-Already-Optimized": "false",
+            "X-Engine-Used": engine,
+        },
+    )
+
+
+@app.post("/api/convert/pdf-to-word")
+async def convert_pdf_to_word(
+    background_tasks: BackgroundTasks,
+    file: UploadFile = File(...),
+) -> FileResponse:
+    work_dir = tempfile.mkdtemp(prefix=f"ps_p2w_{uuid.uuid4().hex[:8]}_")
+    orig_name = Path(file.filename or "document.pdf").name
+    stem = Path(orig_name).stem
+    input_path = Path(work_dir) / "in.pdf"
+    output_path = Path(work_dir) / f"{stem}.docx"
+    try:
+        with input_path.open("wb") as out_f:
+            shutil.copyfileobj(file.file, out_f)
+        orig_size = input_path.stat().st_size
+        engine = converters.pdf_to_word(input_path, output_path)
+    except Exception as exc:
+        cleanup_dir(work_dir)
+        raise HTTPException(status_code=500, detail=f"PDF to Word failed: {exc}")
+    return _converted_response(
+        output_path,
+        f"{stem}.docx",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        engine,
+        orig_size,
+        work_dir,
+        background_tasks,
+    )
+
+
+@app.post("/api/convert/word-to-pdf")
+async def convert_word_to_pdf(
+    background_tasks: BackgroundTasks,
+    file: UploadFile = File(...),
+) -> FileResponse:
+    work_dir = tempfile.mkdtemp(prefix=f"ps_w2p_{uuid.uuid4().hex[:8]}_")
+    orig_name = Path(file.filename or "document.docx").name
+    stem = Path(orig_name).stem
+    input_path = Path(work_dir) / "in.docx"
+    output_path = Path(work_dir) / f"{stem}.pdf"
+    try:
+        with input_path.open("wb") as out_f:
+            shutil.copyfileobj(file.file, out_f)
+        orig_size = input_path.stat().st_size
+        engine = converters.word_to_pdf(input_path, output_path)
+    except Exception as exc:
+        cleanup_dir(work_dir)
+        raise HTTPException(status_code=500, detail=f"Word to PDF failed: {exc}")
+    return _converted_response(
+        output_path,
+        f"{stem}.pdf",
+        "application/pdf",
+        engine,
+        orig_size,
+        work_dir,
+        background_tasks,
+    )
+
+
+@app.post("/api/convert/pptx-to-pdf")
+async def convert_pptx_to_pdf(
+    background_tasks: BackgroundTasks,
+    file: UploadFile = File(...),
+) -> FileResponse:
+    work_dir = tempfile.mkdtemp(prefix=f"ps_ppt2p_{uuid.uuid4().hex[:8]}_")
+    orig_name = Path(file.filename or "slides.pptx").name
+    stem = Path(orig_name).stem
+    input_path = Path(work_dir) / "in.pptx"
+    output_path = Path(work_dir) / f"{stem}.pdf"
+    try:
+        with input_path.open("wb") as out_f:
+            shutil.copyfileobj(file.file, out_f)
+        orig_size = input_path.stat().st_size
+        engine = converters.pptx_to_pdf(input_path, output_path)
+    except Exception as exc:
+        cleanup_dir(work_dir)
+        raise HTTPException(status_code=500, detail=f"PowerPoint to PDF failed: {exc}")
+    return _converted_response(
+        output_path,
+        f"{stem}.pdf",
+        "application/pdf",
+        engine,
+        orig_size,
+        work_dir,
+        background_tasks,
+    )
+
+
+@app.post("/api/convert/pdf-to-pptx")
+async def convert_pdf_to_pptx(
+    background_tasks: BackgroundTasks,
+    file: UploadFile = File(...),
+) -> FileResponse:
+    work_dir = tempfile.mkdtemp(prefix=f"ps_p2ppt_{uuid.uuid4().hex[:8]}_")
+    orig_name = Path(file.filename or "document.pdf").name
+    stem = Path(orig_name).stem
+    input_path = Path(work_dir) / "in.pdf"
+    output_path = Path(work_dir) / f"{stem}.pptx"
+    try:
+        with input_path.open("wb") as out_f:
+            shutil.copyfileobj(file.file, out_f)
+        orig_size = input_path.stat().st_size
+        engine = converters.pdf_to_pptx(input_path, output_path)
+    except Exception as exc:
+        cleanup_dir(work_dir)
+        raise HTTPException(status_code=500, detail=f"PDF to PowerPoint failed: {exc}")
+    return _converted_response(
+        output_path,
+        f"{stem}.pptx",
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        engine,
+        orig_size,
+        work_dir,
+        background_tasks,
+    )
+
+
+@app.post("/api/convert/images-to-pdf")
+async def convert_images_to_pdf(
+    background_tasks: BackgroundTasks,
+    files: list[UploadFile] = File(...),
+    rotations: str = Form("[]"),
+) -> FileResponse:
+    if not files:
+        raise HTTPException(status_code=400, detail="No images uploaded.")
+    work_dir = tempfile.mkdtemp(prefix=f"ps_img2p_{uuid.uuid4().hex[:8]}_")
+    output_path = Path(work_dir) / "images_combined.pdf"
+    try:
+        rot_list = json.loads(rotations) if rotations else []
+        if not isinstance(rot_list, list):
+            rot_list = []
+        rot_ints = [int(x) for x in rot_list]
+        saved_paths: list[Path] = []
+        total_orig = 0
+        for idx, uf in enumerate(files):
+            ext = Path(uf.filename or f"img_{idx}.jpg").suffix or ".jpg"
+            dest = Path(work_dir) / f"img_{idx:03d}{ext}"
+            with dest.open("wb") as out_f:
+                shutil.copyfileobj(uf.file, out_f)
+            total_orig += dest.stat().st_size
+            saved_paths.append(dest)
+        engine = converters.images_to_pdf(saved_paths, rot_ints, output_path)
+    except Exception as exc:
+        cleanup_dir(work_dir)
+        raise HTTPException(status_code=500, detail=f"Images to PDF failed: {exc}")
+    return _converted_response(
+        output_path,
+        "PureShrink_Images.pdf",
+        "application/pdf",
+        engine,
+        total_orig,
+        work_dir,
+        background_tasks,
     )
 
 

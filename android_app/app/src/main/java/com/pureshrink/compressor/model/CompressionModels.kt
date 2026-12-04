@@ -2,6 +2,59 @@ package com.pureshrink.compressor.model
 
 import java.io.File
 
+enum class AppTool(
+    val titleAr: String,
+    val hintAr: String,
+    val actionLabelAr: String,
+    val acceptMimes: Array<String>
+) {
+    COMPRESS_VIDEO(
+        "ضغط فيديو",
+        "تقليص الحجم مع حفظ الوضوح",
+        "ابدأ ضغط الفيديو",
+        arrayOf("video/*")
+    ),
+    COMPRESS_PDF(
+        "ضغط PDF",
+        "تصغير حجم الملزمة والكتاب",
+        "ابدأ ضغط الـ PDF",
+        arrayOf("application/pdf")
+    ),
+    IMAGES_TO_PDF(
+        "صور ← PDF",
+        "تجميع وترتيب الصور بملف واحد",
+        "إنشاء ملف PDF مرتب",
+        arrayOf("image/*")
+    ),
+    PDF_TO_WORD(
+        "PDF ← Word",
+        "تحويل لمستند قابل للتعديل",
+        "تحويل إلى Word",
+        arrayOf("application/pdf")
+    ),
+    WORD_TO_PDF(
+        "Word ← PDF",
+        "تحويل البحث والتقرير إلى PDF",
+        "تحويل إلى PDF",
+        arrayOf("application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+    ),
+    PPTX_TO_PDF(
+        "PowerPoint ← PDF",
+        "تحويل السلايدات إلى PDF",
+        "تحويل إلى PDF",
+        arrayOf("application/vnd.openxmlformats-officedocument.presentationml.presentation")
+    ),
+    PDF_TO_PPTX(
+        "PDF ← PowerPoint",
+        "تحويل الصفحات إلى شرائح عرض",
+        "تحويل إلى PowerPoint",
+        arrayOf("application/pdf")
+    );
+
+    val isCompression: Boolean
+        get() = this == COMPRESS_VIDEO || this == COMPRESS_PDF
+}
+
 enum class MediaKind(val labelAr: String, val mimeFilter: String) {
     VIDEO("فيديو", "video/*"),
     PDF("ملف PDF", "application/pdf")
@@ -51,6 +104,13 @@ data class SelectedFileInfo(
     val kind: MediaKind
 )
 
+data class SelectedImageItem(
+    val uriString: String,
+    val name: String,
+    val sizeBytes: Long,
+    val rotationDeg: Int = 0
+)
+
 data class CompressionResult(
     val outputFile: File,
     val outputFileName: String,
@@ -60,7 +120,8 @@ data class CompressionResult(
     val savedPercent: Double,
     val alreadyOptimized: Boolean,
     val engineUsed: String,
-    val durationMs: Long
+    val durationMs: Long,
+    val isCompressionResult: Boolean = true
 )
 
 sealed class CompressionUiState {

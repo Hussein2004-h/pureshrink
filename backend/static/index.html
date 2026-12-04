@@ -10,7 +10,7 @@
   <link rel="manifest" href="/static/manifest.json" />
   <link rel="apple-touch-icon" href="/static/icon.svg" />
   <link rel="icon" href="/static/icon.svg" type="image/svg+xml" />
-  <title>PureShrink — ضغط الفيديو والـ PDF بدون فقدان الجودة</title>
+  <title>PureShrink — ضغط وتحويل ملفات الطلبة</title>
   <style>
     :root {
       --bg: #090e1a;
@@ -19,6 +19,7 @@
       --border: #23304c;
       --emerald: #10b981;
       --cyan: #38bdf8;
+      --amber: #f59e0b;
       --text: #f1f5f9;
       --muted: #94a3b8;
       --danger: #f87171;
@@ -30,178 +31,100 @@
       background: radial-gradient(circle at top center, rgba(16,185,129,0.09), transparent 45%), var(--bg);
       color: var(--text);
       min-height: 100vh;
-      padding: env(safe-area-inset-top) 16px env(safe-area-inset-bottom) 16px;
+      padding: env(safe-area-inset-top) 14px env(safe-area-inset-bottom) 14px;
     }
-    .container {
-      max-width: 640px;
-      margin: 0 auto;
-      padding: 24px 0 48px;
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-    }
-    .header { text-align: center; padding: 8px 0; }
+    .container { max-width: 680px; margin: 0 auto; padding: 18px 0 48px; display: flex; flex-direction: column; gap: 15px; }
+    .header { text-align: center; }
     .badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 11px;
-      color: var(--emerald);
-      background: rgba(16,185,129,0.12);
-      border: 1px solid rgba(16,185,129,0.3);
-      padding: 4px 10px;
-      border-radius: 999px;
-      margin-bottom: 10px;
+      display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--emerald);
+      background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.3);
+      padding: 4px 10px; border-radius: 999px; margin-bottom: 8px;
     }
-    .header h1 {
-      margin: 0;
-      font-size: 28px;
-      letter-spacing: -0.3px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
+    .header h1 { margin: 0; font-size: 25px; }
+    .header p { margin: 5px 0 0; font-size: 13px; color: var(--muted); }
+    .section-title { font-size: 13px; font-weight: 700; color: var(--muted); margin-bottom: 8px; }
+    .tool-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px; }
+    @media (min-width: 540px) { .tool-grid { grid-template-columns: repeat(3, 1fr); } }
+    .tool-btn {
+      background: var(--card); border: 1.5px solid var(--border); border-radius: 14px;
+      padding: 12px 10px; color: var(--text); cursor: pointer; text-align: center;
+      display: flex; flex-direction: column; align-items: center; gap: 5px; transition: .15s;
     }
-    .header p { margin: 6px 0 0; font-size: 14px; color: var(--muted); }
-    .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .tab {
-      background: var(--card);
-      border: 1.5px solid var(--border);
-      color: var(--muted);
-      border-radius: 14px;
-      padding: 14px;
-      font-size: 15px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: 0.15s;
-    }
-    .tab:hover { background: var(--card-hover); }
-    .tab.active {
-      background: rgba(16,185,129,0.16);
-      border-color: var(--emerald);
-      color: var(--text);
-    }
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 16px;
-    }
-    .dropzone {
-      border: 1.5px dashed var(--border);
-      transition: 0.18s;
-      cursor: pointer;
-    }
-    .dropzone:hover, .dropzone.dragover {
-      border-color: var(--cyan);
-      background: rgba(56,189,248,0.08);
-    }
-    .picker-label {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      cursor: pointer;
-    }
+    .tool-btn:hover { background: var(--card-hover); }
+    .tool-btn.active { background: rgba(16,185,129,0.16); border-color: var(--emerald); }
+    .tool-ico { font-size: 24px; line-height: 1; }
+    .tool-name { font-size: 13px; font-weight: 700; }
+    .tool-hint { font-size: 11px; color: var(--muted); }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 15px; }
+    .dropzone { border: 1.5px dashed var(--border); cursor: pointer; transition: .15s; }
+    .dropzone:hover, .dropzone.dragover { border-color: var(--cyan); background: rgba(56,189,248,0.08); }
+    .picker-label { display: flex; align-items: center; gap: 13px; cursor: pointer; }
     .picker-icon {
-      width: 52px;
-      height: 52px;
-      border-radius: 14px;
-      background: rgba(56,189,248,0.14);
-      display: grid;
-      place-items: center;
-      color: var(--cyan);
-      font-size: 24px;
-      flex-shrink: 0;
+      width: 48px; height: 48px; border-radius: 13px; background: rgba(56,189,248,0.14);
+      display: grid; place-items: center; font-size: 23px; flex-shrink: 0;
     }
-    .picker-title { font-size: 15px; font-weight: 600; word-break: break-word; }
-    .picker-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
-    .section-title { font-size: 13px; font-weight: 600; color: var(--muted); margin-bottom: 8px; }
+    .picker-title { font-size: 14px; font-weight: 600; word-break: break-word; }
+    .picker-sub { font-size: 12px; color: var(--muted); margin-top: 3px; }
     .options { display: flex; flex-direction: column; gap: 8px; }
     .opt {
-      text-align: right;
-      background: var(--card);
-      border: 1.2px solid var(--border);
-      border-radius: 14px;
-      padding: 13px 15px;
-      color: var(--text);
-      cursor: pointer;
-      transition: 0.15s;
+      text-align: right; background: var(--card); border: 1.2px solid var(--border); border-radius: 14px;
+      padding: 12px 14px; color: var(--text); cursor: pointer;
     }
-    .opt:hover { background: var(--card-hover); }
     .opt.active { background: rgba(16,185,129,0.12); border-color: var(--emerald); }
     .opt-title { font-size: 14px; font-weight: 600; }
-    .opt-desc { font-size: 12px; color: var(--muted); margin-top: 3px; line-height: 1.5; }
+    .opt-desc { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .img-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+    .img-item {
+      display: flex; align-items: center; gap: 10px; background: #0d1424;
+      border: 1px solid var(--border); border-radius: 12px; padding: 8px 10px;
+    }
+    .img-num {
+      width: 24px; height: 24px; border-radius: 999px; background: var(--emerald); color: #04130d;
+      font-weight: 800; font-size: 12px; display: grid; place-items: center; flex-shrink: 0;
+    }
+    .img-thumb {
+      width: 48px; height: 48px; object-fit: cover; border-radius: 8px; background: #1e293b; flex-shrink: 0;
+      transition: transform .15s;
+    }
+    .img-meta { flex: 1; min-width: 0; }
+    .img-name { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .img-rot { font-size: 11px; color: var(--cyan); }
+    .img-acts { display: flex; gap: 4px; flex-shrink: 0; }
+    .mini-btn {
+      background: #1a243d; border: 1px solid var(--border); color: var(--text);
+      border-radius: 8px; padding: 6px 8px; font-size: 12px; cursor: pointer;
+    }
+    .mini-btn.del { color: var(--danger); }
     .btn-primary {
-      width: 100%;
-      height: 54px;
-      border: none;
-      border-radius: 14px;
-      background: var(--emerald);
-      color: #04130d;
-      font-size: 16px;
-      font-weight: 700;
-      cursor: pointer;
-      transition: 0.15s;
+      width: 100%; height: 52px; border: none; border-radius: 14px; background: var(--emerald);
+      color: #04130d; font-size: 16px; font-weight: 700; cursor: pointer;
     }
-    .btn-primary:hover:not(:disabled) { filter: brightness(1.07); }
     .btn-primary:disabled { background: #1e293b; color: var(--muted); cursor: not-allowed; }
-    .progress-wrap { display: none; flex-direction: column; gap: 10px; }
+    .progress-wrap { display: none; flex-direction: column; gap: 8px; }
     .progress-wrap.show { display: flex; }
-    .bar-bg { width: 100%; height: 9px; background: #1e293b; border-radius: 8px; overflow: hidden; }
-    .bar-fill { height: 100%; width: 0%; background: var(--emerald); transition: width 0.2s; }
-    .cancel-btn {
-      align-self: flex-end;
-      background: transparent;
-      border: none;
-      color: var(--danger);
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .result-card {
-      display: none;
-      border-color: rgba(16,185,129,0.75);
-      background: linear-gradient(180deg, rgba(16,185,129,0.12), var(--card));
-    }
+    .bar-bg { width: 100%; height: 8px; background: #1e293b; border-radius: 8px; overflow: hidden; }
+    .bar-fill { height: 100%; width: 0%; background: var(--emerald); transition: width .2s; }
+    .result-card { display: none; border-color: rgba(16,185,129,0.75); background: linear-gradient(180deg, rgba(16,185,129,0.12), var(--card)); }
     .result-card.show { display: block; }
-    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 14px 0; }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0; }
     .stat-k { font-size: 11px; color: var(--muted); }
-    .stat-v { font-size: 15px; font-weight: 700; margin-top: 3px; }
-    .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+    .stat-v { font-size: 14px; font-weight: 700; margin-top: 2px; }
+    .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
     .btn-sec {
-      padding: 12px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: rgba(56,189,248,0.12);
-      color: var(--cyan);
-      font-size: 14px;
-      font-weight: 600;
-      text-align: center;
-      text-decoration: none;
-      cursor: pointer;
+      padding: 11px; border-radius: 10px; border: 1px solid var(--border); background: rgba(56,189,248,0.12);
+      color: var(--cyan); font-size: 13px; font-weight: 600; text-align: center; text-decoration: none; cursor: pointer;
     }
-    .btn-save {
-      background: rgba(16,185,129,0.18);
-      color: var(--emerald);
-      border-color: rgba(16,185,129,0.35);
-    }
-    .err-card {
-      display: none;
-      background: #2b141a;
-      border-color: rgba(248,113,113,0.5);
-      color: #fecaca;
-      font-size: 13px;
-    }
+    .btn-save { background: rgba(16,185,129,0.18); color: var(--emerald); border-color: rgba(16,185,129,0.35); }
+    .err-card { display: none; background: #2b141a; border-color: rgba(248,113,113,0.5); color: #fecaca; font-size: 13px; }
     .err-card.show { display: block; }
-    .tip { font-size: 12px; color: var(--muted); text-align: center; line-height: 1.6; }
   </style>
 </head>
 <body>
   <div class="container">
     <div class="header">
       <div class="badge" id="serverStatus">● جاري فحص السيرفر...</div>
-      <h1><span>🗜️</span><span>PureShrink Web</span></h1>
-      <p>موقع ضغط الفيديو وملفات PDF بأعلى جودة ممكنة (للآيفون والأندرويد والكمبيوتر)</p>
+      <h1>🗜️ PureShrink</h1>
+      <p>أدوات الطالب الشاملة: ضغط وتحويل الملفات وترتيب الصور بسهولة</p>
     </div>
 
     <div class="card" id="updateBanner" style="display:none;border-color:var(--cyan);background:rgba(56,189,248,0.12);justify-content:space-between;align-items:center;gap:10px;">
@@ -209,76 +132,89 @@
       <button class="btn-sec" style="padding:7px 14px;flex-shrink:0;" onclick="applyWebUpdate()">حدّث الآن</button>
     </div>
 
-    <div class="tabs">
-      <button class="tab active" id="tabVideo" onclick="setKind('video')">🎬 ضغط فيديو</button>
-      <button class="tab" id="tabPdf" onclick="setKind('pdf')">📄 ضغط PDF</button>
+    <div>
+      <div class="section-title">1. اختر المهمة التي تريدها:</div>
+      <div class="tool-grid" id="toolGrid"></div>
     </div>
 
     <div class="card dropzone" id="dropzone">
       <label class="picker-label" for="fileInput">
-        <div class="picker-icon">📁</div>
+        <div class="picker-icon" id="pickerIcon">📁</div>
         <div>
-          <div class="picker-title" id="fileName">اضغط لاختيار فيديو أو اسحبه وأفلته هنا</div>
-          <div class="picker-sub" id="fileSize">يدعم جميع صيغ الفيديو (MP4, MOV, MKV) وملفات PDF</div>
+          <div class="picker-title" id="fileName">اضغط هنا لاختيار الملف</div>
+          <div class="picker-sub" id="fileSize">أو اسحب الملف وأفلته هنا</div>
         </div>
       </label>
-      <input id="fileInput" type="file" accept="video/*" hidden />
+      <input id="fileInput" type="file" hidden />
     </div>
 
-    <div>
-      <div class="section-title">مستوى الضغط والجودة</div>
+    <div class="card" id="imagesOrderBox" style="display:none;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <div class="section-title" style="margin:0;">رتّب الصور كما تريد ظهورها في الـ PDF (تُعدّل تلقائياً):</div>
+        <button class="mini-btn" onclick="document.getElementById('fileInput').click()">+ إضافة صور</button>
+      </div>
+      <div class="img-list" id="imgList"></div>
+    </div>
+
+    <div id="modeSection">
+      <div class="section-title">2. مستوى الضغط والجودة:</div>
       <div class="options" id="modeOptions"></div>
     </div>
 
-    <button class="btn-primary" id="startBtn" disabled onclick="startCompress()">ابدأ الضغط الآن</button>
+    <button class="btn-primary" id="startBtn" disabled onclick="startProcess()">ابدأ الآن</button>
 
     <div class="card progress-wrap" id="progressCard">
       <div style="display:flex;justify-content:space-between;font-size:13px;">
-        <span id="progressText">جاري الرفع...</span>
+        <span id="progressText">جاري العمل...</span>
         <span id="progressPct" style="color:var(--emerald);font-weight:700;">0%</span>
       </div>
       <div class="bar-bg"><div class="bar-fill" id="progressBar"></div></div>
-      <button class="cancel-btn" onclick="cancelUpload()">إلغاء العملية</button>
     </div>
 
     <div class="card err-card" id="errorCard"></div>
 
     <div class="card result-card" id="resultCard">
-      <div style="font-weight:700;font-size:17px;" id="resultHeadline">تم الضغط!</div>
+      <div style="font-weight:700;font-size:16px;" id="resultHeadline">تمت العملية بنجاح!</div>
       <div class="stats">
         <div><div class="stat-k">الحجم الأصلي</div><div class="stat-v" id="origSize">-</div></div>
         <div><div class="stat-k">الحجم الجديد</div><div class="stat-v" style="color:var(--emerald)" id="newSize">-</div></div>
-        <div><div class="stat-k">نسبة التوفير</div><div class="stat-v" id="savedPct">-</div></div>
+        <div><div class="stat-k">النتيجة</div><div class="stat-v" id="savedPct">-</div></div>
       </div>
-      <div style="font-size:12px;color:var(--muted);" id="engineInfo"></div>
+      <div style="font-size:11px;color:var(--muted);" id="engineInfo"></div>
       <div class="actions">
         <a class="btn-sec btn-save" id="downloadLink" download>⬇️ تحميل الملف</a>
-        <button class="btn-sec" id="shareBtn" onclick="shareResult()">📤 مشاركة / حفظ بالصور</button>
+        <button class="btn-sec" onclick="shareResult()">📤 مشاركة / حفظ</button>
       </div>
-    </div>
-
-    <div class="tip">
-      📱 <b>على الآيفون (iOS):</b> افتح هذا الموقع في Safari ثم اضغط زر المشاركة ← <b>إضافة إلى الشاشة الرئيسية</b> ليصبح تطبيقاً مستقلاً.
     </div>
   </div>
 
   <script>
-    let currentKind = 'video';
-    let currentMode = 'visually_lossless';
-    let selectedFile = null;
-    let lastBlob = null;
-    let lastFileName = 'compressed';
-    let activeXhr = null;
+    const tools = [
+      { id: 'compress_video', ico: '🎬', name: 'ضغط فيديو', hint: 'تقليص الحجم مع حفظ الوضوح', accept: 'video/*', multi: false, endpoint: '/api/compress/video', outExt: 'mp4', mime: 'video/mp4', actionLabel: 'ابدأ الضغط الآن' },
+      { id: 'compress_pdf', ico: '🗜️', name: 'ضغط PDF', hint: 'تصغير حجم الملزمة/الكتاب', accept: 'application/pdf,.pdf', multi: false, endpoint: '/api/compress/pdf', outExt: 'pdf', mime: 'application/pdf', actionLabel: 'ابدأ الضغط الآن' },
+      { id: 'images_to_pdf', ico: '🖼️', name: 'صور ← PDF', hint: 'تجميع وترتيب الصور بملف واحد', accept: 'image/*', multi: true, endpoint: '/api/convert/images-to-pdf', outExt: 'pdf', mime: 'application/pdf', actionLabel: 'إنشاء ملف PDF مرتب' },
+      { id: 'pdf_to_word', ico: '📝', name: 'PDF ← Word', hint: 'تحويل لمستند قابل للتعديل', accept: 'application/pdf,.pdf', multi: false, endpoint: '/api/convert/pdf-to-word', outExt: 'docx', mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', actionLabel: 'تحويل إلى Word' },
+      { id: 'word_to_pdf', ico: '📄', name: 'Word ← PDF', hint: 'تحويل البحث/التقرير إلى PDF', accept: '.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document', multi: false, endpoint: '/api/convert/word-to-pdf', outExt: 'pdf', mime: 'application/pdf', actionLabel: 'تحويل إلى PDF' },
+      { id: 'pptx_to_pdf', ico: '📊', name: 'PowerPoint ← PDF', hint: 'تحويل السلايدات إلى PDF', accept: '.pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation', multi: false, endpoint: '/api/convert/pptx-to-pdf', outExt: 'pdf', mime: 'application/pdf', actionLabel: 'تحويل إلى PDF' },
+      { id: 'pdf_to_pptx', ico: '🎯', name: 'PDF ← PowerPoint', hint: 'تحويل الصفحات إلى شرائح عرض', accept: 'application/pdf,.pdf', multi: false, endpoint: '/api/convert/pdf-to-pptx', outExt: 'pptx', mime: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', actionLabel: 'تحويل إلى PowerPoint' }
+    ];
 
     const videoModes = [
-      { id: 'visually_lossless', title: 'نفس الجودة للعين (موصى به)', desc: 'تحويل ذكي إلى HEVC (CRF 18) لتقليص 40%–75% بدون فرق ملحوظ' },
-      { id: 'ultra_hevc', title: 'ضغط فائق HEVC (أقل مساحة)', desc: 'ضغط أعمق للفيديوهات الكبيرة مع الحفاظ على وضوح ممتاز' },
-      { id: 'remux_lossless', title: 'بدون مساس بالبيانات (Lossless Remux)', desc: 'إعادة تغليف سريعة وحذف البيانات الوصفية بدون إعادة ترميز' }
+      { id: 'visually_lossless', title: 'نفس الجودة للعين (موصى به)', desc: 'تقليص 40%–75% بدون فرق ملحوظ' },
+      { id: 'ultra_hevc', title: 'ضغط فائق HEVC', desc: 'أصغر مساحة ممكنة للفيديوهات الكبيرة' },
+      { id: 'remux_lossless', title: 'بدون إعادة ترميز (Remux)', desc: 'إعادة تغليف سريعة جداً' }
     ];
     const pdfModes = [
-      { id: 'visually_lossless', title: 'نفس الجودة للعين (موصى به)', desc: 'تنظيف PDF + ضغط ذكي للصور الكبيرة مع إبقاء النصوص Vector حادة 100%' },
-      { id: 'true_lossless', title: 'بدون مساس بالبيانات (True Lossless)', desc: 'تنظيف البنية واختصار الخطوط وضغط الجداول بدون أي لمس للصور' }
+      { id: 'visually_lossless', title: 'نفس الجودة للعين (موصى به)', desc: 'ضغط قوي للصور مع إبقاء النصوص حادة 100%' },
+      { id: 'true_lossless', title: 'بدون لمس الصور (True Lossless)', desc: 'تنظيف البنية والخطوط فقط' }
     ];
+
+    let currentTool = tools[0];
+    let currentMode = 'visually_lossless';
+    let selectedFile = null;
+    let imageItems = []; // { file, url, rotation }
+    let lastBlob = null;
+    let lastFileName = 'output';
 
     function fmtBytes(b) {
       if (!b || b <= 0) return '0 B';
@@ -287,8 +223,46 @@
       return (b / Math.pow(1024, i)).toFixed(i === 0 ? 0 : 2) + ' ' + u[i];
     }
 
+    function renderToolGrid() {
+      const grid = document.getElementById('toolGrid');
+      grid.innerHTML = '';
+      tools.forEach(t => {
+        const btn = document.createElement('button');
+        btn.className = 'tool-btn' + (t.id === currentTool.id ? ' active' : '');
+        btn.innerHTML = `<div class="tool-ico">${t.ico}</div><div class="tool-name">${t.name}</div><div class="tool-hint">${t.hint}</div>`;
+        btn.onclick = () => selectTool(t);
+        grid.appendChild(btn);
+      });
+    }
+
+    function selectTool(t) {
+      currentTool = t;
+      selectedFile = null;
+      imageItems.forEach(it => URL.revokeObjectURL(it.url));
+      imageItems = [];
+      const inp = document.getElementById('fileInput');
+      inp.value = '';
+      inp.accept = t.accept;
+      inp.multiple = t.multi;
+      document.getElementById('pickerIcon').textContent = t.ico;
+      document.getElementById('fileName').textContent = t.multi ? 'اضغط لاختيار مجموعة صور (من الاستوديو أو الملفات)' : `اضغط لاختيار ملف (${t.name})`;
+      document.getElementById('fileSize').textContent = t.multi ? 'يمكنك ترتيب الصور وتدويرها قبل التحويل' : 'أو اسحب الملف وأفلته هنا';
+      document.getElementById('imagesOrderBox').style.display = 'none';
+      document.getElementById('startBtn').textContent = t.actionLabel;
+      document.getElementById('startBtn').disabled = true;
+      hideResults();
+      renderToolGrid();
+      renderModes();
+    }
+
     function renderModes() {
-      const list = currentKind === 'video' ? videoModes : pdfModes;
+      const sec = document.getElementById('modeSection');
+      if (currentTool.id !== 'compress_video' && currentTool.id !== 'compress_pdf') {
+        sec.style.display = 'none';
+        return;
+      }
+      sec.style.display = 'block';
+      const list = currentTool.id === 'compress_video' ? videoModes : pdfModes;
       if (!list.some(m => m.id === currentMode)) currentMode = list[0].id;
       const box = document.getElementById('modeOptions');
       box.innerHTML = '';
@@ -301,37 +275,54 @@
       });
     }
 
-    function setKind(kind) {
-      currentKind = kind;
-      selectedFile = null;
-      document.getElementById('tabVideo').classList.toggle('active', kind === 'video');
-      document.getElementById('tabPdf').classList.toggle('active', kind === 'pdf');
-      const inp = document.getElementById('fileInput');
-      inp.value = '';
-      inp.accept = kind === 'video' ? 'video/*' : 'application/pdf,.pdf';
-      document.getElementById('fileName').textContent = kind === 'video'
-        ? 'اضغط لاختيار فيديو أو اسحبه وأفلته هنا'
-        : 'اضغط لاختيار ملف PDF أو اسحبه وأفلته هنا';
-      document.getElementById('fileSize').textContent = kind === 'video'
-        ? 'يدعم جميع صيغ الفيديو (MP4, MOV, MKV)'
-        : 'يدعم جميع ملفات PDF النصية والمصورة';
-      document.getElementById('startBtn').disabled = true;
-      hideResults();
-      renderModes();
+    function renderImages() {
+      const box = document.getElementById('imagesOrderBox');
+      const list = document.getElementById('imgList');
+      if (!imageItems.length) {
+        box.style.display = 'none';
+        document.getElementById('startBtn').disabled = true;
+        return;
+      }
+      box.style.display = 'block';
+      document.getElementById('startBtn').disabled = false;
+      list.innerHTML = '';
+      imageItems.forEach((it, idx) => {
+        const row = document.createElement('div');
+        row.className = 'img-item';
+        row.innerHTML = `
+          <div class="img-num">${idx + 1}</div>
+          <img class="img-thumb" src="${it.url}" style="transform:rotate(${it.rotation}deg)" />
+          <div class="img-meta">
+            <div class="img-name">${it.file.name}</div>
+            <div class="img-rot">${fmtBytes(it.file.size)}${it.rotation ? ` • تدوير ${it.rotation}°` : ' • اتجاه تلقائي'}</div>
+          </div>
+          <div class="img-acts">
+            <button class="mini-btn" title="أعلى" onclick="moveImg(${idx}, -1)">▲</button>
+            <button class="mini-btn" title="أسفل" onclick="moveImg(${idx}, 1)">▼</button>
+            <button class="mini-btn" title="تدوير 90" onclick="rotateImg(${idx})">↻</button>
+            <button class="mini-btn del" title="حذف" onclick="removeImg(${idx})">✕</button>
+          </div>`;
+        list.appendChild(row);
+      });
+      const total = imageItems.reduce((s, x) => s + x.file.size, 0);
+      document.getElementById('fileName').textContent = `تم اختيار ${imageItems.length} صورة`;
+      document.getElementById('fileSize').textContent = `إجمالي حجم الصور: ${fmtBytes(total)}`;
     }
 
-    function selectFile(f) {
-      if (!f) return;
-      if (f.name.toLowerCase().endsWith('.pdf') && currentKind !== 'pdf') {
-        setKind('pdf');
-      } else if (f.type.startsWith('video/') && currentKind !== 'video') {
-        setKind('video');
-      }
-      selectedFile = f;
-      document.getElementById('fileName').textContent = f.name;
-      document.getElementById('fileSize').textContent = 'الحجم الأصلي: ' + fmtBytes(f.size);
-      document.getElementById('startBtn').disabled = false;
-      hideResults();
+    function moveImg(i, d) {
+      const j = i + d;
+      if (j < 0 || j >= imageItems.length) return;
+      [imageItems[i], imageItems[j]] = [imageItems[j], imageItems[i]];
+      renderImages();
+    }
+    function rotateImg(i) {
+      imageItems[i].rotation = (imageItems[i].rotation + 90) % 360;
+      renderImages();
+    }
+    function removeImg(i) {
+      URL.revokeObjectURL(imageItems[i].url);
+      imageItems.splice(i, 1);
+      renderImages();
     }
 
     function hideResults() {
@@ -340,25 +331,21 @@
     }
 
     document.getElementById('fileInput').addEventListener('change', (e) => {
-      selectFile(e.target.files[0]);
+      const files = Array.from(e.target.files || []);
+      if (!files.length) return;
+      if (currentTool.multi) {
+        files.forEach(f => imageItems.push({ file: f, url: URL.createObjectURL(f), rotation: 0 }));
+        renderImages();
+      } else {
+        selectedFile = files[0];
+        document.getElementById('fileName').textContent = selectedFile.name;
+        document.getElementById('fileSize').textContent = 'الحجم الأصلي: ' + fmtBytes(selectedFile.size);
+        document.getElementById('startBtn').disabled = false;
+      }
+      hideResults();
     });
 
-    const dz = document.getElementById('dropzone');
-    ['dragenter', 'dragover'].forEach(ev => dz.addEventListener(ev, (e) => {
-      e.preventDefault();
-      dz.classList.add('dragover');
-    }));
-    ['dragleave', 'drop'].forEach(ev => dz.addEventListener(ev, (e) => {
-      e.preventDefault();
-      dz.classList.remove('dragover');
-    }));
-    dz.addEventListener('drop', (e) => {
-      const f = e.dataTransfer?.files?.[0];
-      if (f) selectFile(f);
-    });
-
-    function startCompress() {
-      if (!selectedFile) return;
+    function startProcess() {
       hideResults();
       const progCard = document.getElementById('progressCard');
       const progBar = document.getElementById('progressBar');
@@ -368,66 +355,73 @@
 
       progCard.classList.add('show');
       startBtn.disabled = true;
-      progBar.style.width = '4%';
+      progBar.style.width = '5%';
       progText.textContent = 'جاري الرفع للسيرفر...';
-      progPct.textContent = '4%';
+      progPct.textContent = '5%';
 
       const form = new FormData();
-      form.append('mode', currentMode);
-      form.append('file', selectedFile);
+      if (currentTool.id === 'images_to_pdf') {
+        if (!imageItems.length) return;
+        imageItems.forEach(it => form.append('files', it.file));
+        form.append('rotations', JSON.stringify(imageItems.map(it => it.rotation)));
+      } else {
+        if (!selectedFile) return;
+        if (currentTool.id === 'compress_video' || currentTool.id === 'compress_pdf') {
+          form.append('mode', currentMode);
+        }
+        form.append('file', selectedFile);
+      }
 
       const xhr = new XMLHttpRequest();
-      activeXhr = xhr;
-      xhr.open('POST', currentKind === 'video' ? '/api/compress/video' : '/api/compress/pdf', true);
+      xhr.open('POST', currentTool.endpoint, true);
       xhr.responseType = 'blob';
 
       xhr.upload.onprogress = (e) => {
         if (e.lengthComputable) {
-          const pct = Math.max(4, Math.round((e.loaded / e.total) * 55));
+          const pct = Math.max(5, Math.round((e.loaded / e.total) * 55));
           progBar.style.width = pct + '%';
           progPct.textContent = pct + '%';
-          progText.textContent = pct < 55 ? 'جاري الرفع للسيرفر...' : 'السيرفر يعالج الملف بأقصى جودة...';
+          progText.textContent = pct < 55 ? 'جاري الرفع...' : 'جاري المعالجة والتحويل...';
         }
       };
 
       xhr.onload = () => {
-        activeXhr = null;
         progCard.classList.remove('show');
         startBtn.disabled = false;
         if (xhr.status >= 200 && xhr.status < 300) {
           lastBlob = xhr.response;
-          const orig = Number(xhr.getResponseHeader('X-Original-Size') || selectedFile.size);
+          const orig = Number(xhr.getResponseHeader('X-Original-Size') || lastBlob.size);
           const comp = Number(xhr.getResponseHeader('X-Compressed-Size') || lastBlob.size);
           const saved = xhr.getResponseHeader('X-Saved-Percent') || '0';
-          const already = xhr.getResponseHeader('X-Already-Optimized') === 'true';
           const engine = xhr.getResponseHeader('X-Engine-Used') || 'server';
-
-          const ext = currentKind === 'video' ? 'mp4' : 'pdf';
-          const stem = selectedFile.name.replace(/\.[^.]+$/, '');
-          lastFileName = `${stem}_compressed.${ext}`;
+          const baseStem = currentTool.id === 'images_to_pdf'
+            ? 'PureShrink_Images'
+            : selectedFile.name.replace(/\.[^.]+$/, '');
+          lastFileName = `${baseStem}.${currentTool.outExt}`;
 
           const url = URL.createObjectURL(lastBlob);
           const dl = document.getElementById('downloadLink');
           dl.href = url;
           dl.download = lastFileName;
 
-          document.getElementById('resultHeadline').textContent = already
-            ? 'الملف مضغوط مسبقاً بأفضل حجم ممكن'
-            : `تم توفير ${saved}% من المساحة!`;
+          document.getElementById('resultHeadline').textContent =
+            (currentTool.id.startsWith('compress_') && Number(saved) > 0)
+              ? `تم توفير ${saved}% من المساحة!`
+              : 'تم تجهيز الملف بنجاح!';
           document.getElementById('origSize').textContent = fmtBytes(orig);
           document.getElementById('newSize').textContent = fmtBytes(comp);
-          document.getElementById('savedPct').textContent = saved + '%';
+          document.getElementById('savedPct').textContent =
+            currentTool.id.startsWith('compress_') ? saved + '%' : currentTool.outExt.toUpperCase();
           document.getElementById('engineInfo').textContent = 'المحرك: ' + engine;
           document.getElementById('resultCard').classList.add('show');
         } else {
           const err = document.getElementById('errorCard');
-          err.textContent = 'فشل الضغط (رمز الخطأ ' + xhr.status + ')';
+          err.textContent = 'تعذر إتمام العملية (رمز الخطأ ' + xhr.status + ')';
           err.classList.add('show');
         }
       };
 
       xhr.onerror = () => {
-        activeXhr = null;
         progCard.classList.remove('show');
         startBtn.disabled = false;
         const err = document.getElementById('errorCard');
@@ -438,36 +432,11 @@
       xhr.send(form);
     }
 
-    function cancelUpload() {
-      if (activeXhr) {
-        activeXhr.abort();
-        activeXhr = null;
-      }
-      document.getElementById('progressCard').classList.remove('show');
-      document.getElementById('startBtn').disabled = !selectedFile;
-    }
-
     async function shareResult() {
       if (!lastBlob) return;
-      const mime = currentKind === 'video' ? 'video/mp4' : 'application/pdf';
-      if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.nativeSave) {
-        const reader = new FileReader();
-        reader.onload = () => {
-          window.webkit.messageHandlers.nativeSave.postMessage({
-            filename: lastFileName,
-            mimeType: mime,
-            dataUrl: reader.result
-          });
-        };
-        reader.readAsDataURL(lastBlob);
-        return;
-      }
-      const file = new File([lastBlob], lastFileName, { type: mime });
+      const file = new File([lastBlob], lastFileName, { type: currentTool.mime });
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        try {
-          await navigator.share({ files: [file], title: lastFileName });
-          return;
-        } catch (_) {}
+        try { await navigator.share({ files: [file], title: lastFileName }); return; } catch (_) {}
       }
       document.getElementById('downloadLink').click();
     }
@@ -477,36 +446,26 @@
       fetch('/api/version?t=' + Date.now(), { cache: 'no-store' })
         .then(r => r.json())
         .then(v => {
-          if (!loadedVersion) {
-            loadedVersion = v.version;
-          } else if (v.version && v.version !== loadedVersion) {
-            const banner = document.getElementById('updateBanner');
+          if (!loadedVersion) loadedVersion = v.version;
+          else if (v.version && v.version !== loadedVersion) {
             document.getElementById('updateText').textContent = `✨ يتوفر تحديث جديد (${v.version})`;
-            banner.style.display = 'flex';
+            document.getElementById('updateBanner').style.display = 'flex';
           }
-        })
-        .catch(() => {});
+        }).catch(() => {});
     }
+    function applyWebUpdate() { window.location.replace('/?v=' + Date.now()); }
 
-    function applyWebUpdate() {
-      window.location.replace('/?v=' + Date.now());
-    }
+    fetch('/api/health').then(r => r.json()).then(d => {
+      document.getElementById('serverStatus').textContent =
+        `● السيرفر متصل • FFmpeg ${d.ffmpeg_available ? 'جاهز' : 'غير متوفر'}`;
+    }).catch(() => {
+      const el = document.getElementById('serverStatus');
+      el.textContent = '● غير متصل بالسيرفر';
+      el.style.color = 'var(--danger)';
+    });
 
-    fetch('/api/health')
-      .then(r => r.json())
-      .then(d => {
-        const el = document.getElementById('serverStatus');
-        el.textContent = `● السيرفر متصل • FFmpeg ${d.ffmpeg_available ? 'جاهز' : 'غير متوفر'}${d.local_ip ? ' • ' + d.local_ip + ':8787' : ''}`;
-      })
-      .catch(() => {
-        const el = document.getElementById('serverStatus');
-        el.textContent = '● غير متصل بالسيرفر';
-        el.style.color = 'var(--danger)';
-      });
-
+    selectTool(tools[0]);
     checkVersion();
-    setInterval(checkVersion, 30000);
-    renderModes();
   </script>
 </body>
 </html>

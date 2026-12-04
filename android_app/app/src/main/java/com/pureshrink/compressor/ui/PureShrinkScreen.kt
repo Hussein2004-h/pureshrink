@@ -21,20 +21,31 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.AddPhotoAlternate
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.Article
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudUpload
+import androidx.compose.material.icons.rounded.CoPresent
+import androidx.compose.material.icons.rounded.Collections
 import androidx.compose.material.icons.rounded.Compress
+import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.PictureAsPdf
+import androidx.compose.material.icons.rounded.RotateRight
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Slideshow
 import androidx.compose.material.icons.rounded.VideoFile
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -47,7 +58,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -67,21 +77,27 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.pureshrink.compressor.engine.OnDeviceDocumentConverter
+import com.pureshrink.compressor.engine.OnDeviceImagesToPdfConverter
 import com.pureshrink.compressor.engine.OnDevicePdfCompressor
 import com.pureshrink.compressor.engine.OnDeviceVideoCompressor
 import com.pureshrink.compressor.engine.ServerCompressionClient
+import com.pureshrink.compressor.model.AppTool
 import com.pureshrink.compressor.model.CompressionUiState
 import com.pureshrink.compressor.model.ExecutionEngine
 import com.pureshrink.compressor.model.MediaKind
 import com.pureshrink.compressor.model.QualityMode
 import com.pureshrink.compressor.model.SelectedFileInfo
+import com.pureshrink.compressor.model.SelectedImageItem
 import com.pureshrink.compressor.util.FileHelper
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -104,30 +120,56 @@ fun PureShrinkScreen() {
 
     val videoCompressor = remember { OnDeviceVideoCompressor(context) }
     val pdfCompressor = remember { OnDevicePdfCompressor(context) }
+    val docConverter = remember { OnDeviceDocumentConverter(context) }
+    val imagesConverter = remember { OnDeviceImagesToPdfConverter(context) }
     val serverClient = remember { ServerCompressionClient(context) }
 
-    var mediaKind by remember { mutableStateOf(MediaKind.VIDEO) }
+    var selectedTool by remember { mutableStateOf(AppTool.COMPRESS_VIDEO) }
     var executionEngine by remember { mutableStateOf(ExecutionEngine.ON_DEVICE) }
     var qualityMode by remember { mutableStateOf(QualityMode.VISUALLY_LOSSLESS) }
     var selectedFile by remember { mutableStateOf<SelectedFileInfo?>(null) }
+    var selectedImages by remember { mutableStateOf<List<SelectedImageItem>>(emptyList()) }
     var uiState by remember { mutableStateOf<CompressionUiState>(CompressionUiState.Idle) }
     var activeJob by remember { mutableStateOf<Job?>(null) }
 
     var serverUrl by remember {
         mutableStateOf(prefs.getString("server_url", "http://10.109.171.177:8787") ?: "http://10.109.171.177:8787")
     }
-    var useLiveWebMode by remember {
-        mutableStateOf(false)
-    }
     var showServerDialog by remember { mutableStateOf(false) }
 
-    val filePicker = rememberLauncherForActivityResult(
+    val singleFilePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
         if (uri != null) {
-            selectedFile = FileHelper.inspectUri(context, uri, mediaKind)
+            val kind = if (selectedTool == AppTool.COMPRESS_VIDEO) MediaKind.VIDEO else MediaKind.PDF
+            selectedFile = FileHelper.inspectUri(context, uri, kind)
             uiState = CompressionUiState.Idle
         }
+    }
+
+    val multiImagePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris: List<Uri> ->
+        if (uris.isNotEmpty()) {
+            val newItems = uris.map { u ->
+                val info = FileHelper.inspectUri(context, u, MediaKind.PDF)
+                SelectedImageItem(
+                    uriString = u.toString(),
+                    name = info.name,
+                    sizeBytes = info.sizeBytes,
+                    rotationDeg = 0
+                )
+            }
+            selectedImages = selectedImages + newItems
+            uiState = CompressionUiState.Idle
+        }
+    }
+
+    val isRunning = uiState is CompressionUiState.Running
+    val canStart = if (selectedTool == AppTool.IMAGES_TO_PDF) {
+        selectedImages.isNotEmpty() && !isRunning
+    } else {
+        selectedFile != null && !isRunning
     }
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
@@ -150,7 +192,7 @@ fun PureShrinkScreen() {
                             Spacer(modifier = Modifier.width(8.dp))
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text("PureShrink", fontWeight = FontWeight.Bold, fontSize = 19.sp)
-                                Text("ضغط هجين مع حفظ الجودة", fontSize = 11.sp, color = TextMuted)
+                                Text("أدوات ضغط وتحويل ملفات الطلبة", fontSize = 11.sp, color = TextMuted)
                             }
                         }
                     },
@@ -170,77 +212,45 @@ fun PureShrinkScreen() {
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(paddingValues)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                if (useLiveWebMode) {
-                    WebWrapperScreen(serverUrl = serverUrl)
-                } else {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .verticalScroll(rememberScrollState())
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                // 1. Media Kind Selector
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    MediaKind.entries.forEach { kind ->
-                        val isSelected = mediaKind == kind
-                        val icon = if (kind == MediaKind.VIDEO) Icons.Rounded.VideoFile else Icons.Rounded.PictureAsPdf
-                        Surface(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(14.dp))
-                                .clickable(enabled = uiState !is CompressionUiState.Running) {
-                                    if (mediaKind != kind) {
-                                        mediaKind = kind
-                                        selectedFile = null
-                                        uiState = CompressionUiState.Idle
-                                        if (kind == MediaKind.PDF && qualityMode == QualityMode.ULTRA_HEVC) {
-                                            qualityMode = QualityMode.VISUALLY_LOSSLESS
-                                        }
-                                    }
-                                },
-                            color = if (isSelected) EmeraldAccent.copy(alpha = 0.16f) else CardDark,
-                            border = BorderStroke(
-                                1.5.dp,
-                                if (isSelected) EmeraldAccent else CardBorder
-                            ),
-                            shape = RoundedCornerShape(14.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(vertical = 14.dp, horizontal = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.Center
-                            ) {
-                                Icon(
-                                    imageVector = icon,
-                                    contentDescription = null,
-                                    tint = if (isSelected) EmeraldAccent else TextMuted
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = kind.labelAr,
-                                    color = if (isSelected) TextPrimary else TextMuted,
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 15.sp
-                                )
+                // 1. Clear Student Tool Grid
+                SectionTitle("1. اختر المهمة التي تريدها:")
+                ToolGrid(
+                    selectedTool = selectedTool,
+                    enabled = !isRunning,
+                    onSelect = { tool ->
+                        if (selectedTool != tool) {
+                            selectedTool = tool
+                            selectedFile = null
+                            selectedImages = emptyList()
+                            uiState = CompressionUiState.Idle
+                            if (tool == AppTool.COMPRESS_PDF && qualityMode == QualityMode.ULTRA_HEVC) {
+                                qualityMode = QualityMode.VISUALLY_LOSSLESS
                             }
                         }
                     }
-                }
+                )
 
-                // 2. File Picker Card
+                // 2. File / Images Picker Card
+                SectionTitle("2. اختر الملف:")
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable(enabled = uiState !is CompressionUiState.Running) {
-                            filePicker.launch(arrayOf(mediaKind.mimeFilter))
+                        .clickable(enabled = !isRunning) {
+                            if (selectedTool == AppTool.IMAGES_TO_PDF) {
+                                multiImagePicker.launch(selectedTool.acceptMimes)
+                            } else {
+                                singleFilePicker.launch(selectedTool.acceptMimes)
+                            }
                         },
                     colors = CardDefaults.cardColors(containerColor = CardDark),
-                    border = BorderStroke(1.dp, if (selectedFile != null) CyanAccent.copy(alpha = 0.5f) else CardBorder),
+                    border = BorderStroke(
+                        1.dp,
+                        if (selectedFile != null || selectedImages.isNotEmpty()) CyanAccent.copy(alpha = 0.5f) else CardBorder
+                    ),
                     shape = RoundedCornerShape(16.dp)
                 ) {
                     Row(
@@ -257,126 +267,292 @@ fun PureShrinkScreen() {
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.FolderOpen,
+                                imageVector = if (selectedTool == AppTool.IMAGES_TO_PDF) Icons.Rounded.AddPhotoAlternate else Icons.Rounded.FolderOpen,
                                 contentDescription = null,
                                 tint = CyanAccent
                             )
                         }
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
+                            val titleText = when {
+                                selectedTool == AppTool.IMAGES_TO_PDF && selectedImages.isNotEmpty() ->
+                                    "تم اختيار ${selectedImages.size} صورة"
+                                selectedTool == AppTool.IMAGES_TO_PDF ->
+                                    "اضغط لاختيار مجموعة صور من الاستوديو"
+                                selectedFile != null ->
+                                    selectedFile!!.name
+                                else ->
+                                    "اضغط لاختيار ملف (${selectedTool.titleAr})"
+                            }
+                            val subText = when {
+                                selectedTool == AppTool.IMAGES_TO_PDF && selectedImages.isNotEmpty() ->
+                                    "رتّبها أو دورها بالأسفل قبل التحويل"
+                                selectedTool == AppTool.IMAGES_TO_PDF ->
+                                    "تُعدّل الصور المائلة تلقائياً وتُجمع في PDF مرتب"
+                                selectedFile != null ->
+                                    "الحجم الأصلي: ${FileHelper.formatBytes(selectedFile!!.sizeBytes)}"
+                                else ->
+                                    selectedTool.hintAr
+                            }
                             Text(
-                                text = selectedFile?.name ?: "اضغط لاختيار ${mediaKind.labelAr}",
+                                text = titleText,
                                 color = TextPrimary,
                                 fontWeight = FontWeight.SemiBold,
-                                fontSize = 15.sp,
+                                fontSize = 14.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Spacer(modifier = Modifier.height(3.dp))
-                            Text(
-                                text = selectedFile?.let {
-                                    "الحجم الأصلي: ${FileHelper.formatBytes(it.sizeBytes)}"
-                                } ?: "يدعم جميع ملفات ${mediaKind.labelAr} على جهازك",
-                                color = TextMuted,
-                                fontSize = 12.sp
-                            )
+                            Text(text = subText, color = TextMuted, fontSize = 12.sp)
                         }
                     }
                 }
 
-                // 3. Execution Engine (Hybrid)
-                SectionTitle("مكان المعالجة (الوضع الهجين)")
-                ExecutionEngine.entries.forEach { engine ->
-                    val selected = executionEngine == engine
-                    val icon = if (engine == ExecutionEngine.ON_DEVICE) {
-                        Icons.Rounded.PhoneAndroid
-                    } else {
-                        Icons.Rounded.CloudUpload
+                // 3. Visual Image Ordering & Rotation Card (for Students)
+                if (selectedTool == AppTool.IMAGES_TO_PDF && selectedImages.isNotEmpty()) {
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = CardDark),
+                        border = BorderStroke(1.dp, CardBorder),
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    "ترتيب الصفحات داخل الـ PDF:",
+                                    color = TextPrimary,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp
+                                )
+                                TextButton(
+                                    enabled = !isRunning,
+                                    onClick = { multiImagePicker.launch(arrayOf("image/*")) }
+                                ) {
+                                    Text("+ إضافة صور", color = CyanAccent, fontSize = 12.sp)
+                                }
+                            }
+
+                            selectedImages.forEachIndexed { idx, img ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(Color(0xFF0D1424))
+                                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(26.dp)
+                                            .clip(CircleShape)
+                                            .background(EmeraldAccent),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = "${idx + 1}",
+                                            color = Color.Black,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 12.sp
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = img.name,
+                                            color = TextPrimary,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = if (img.rotationDeg == 0) {
+                                                "${FileHelper.formatBytes(img.sizeBytes)} • اتجاه تلقائي"
+                                            } else {
+                                                "${FileHelper.formatBytes(img.sizeBytes)} • تدوير ${img.rotationDeg}°"
+                                            },
+                                            color = CyanAccent,
+                                            fontSize = 11.sp
+                                        )
+                                    }
+                                    IconButton(
+                                        enabled = !isRunning && idx > 0,
+                                        onClick = {
+                                            val mut = selectedImages.toMutableList()
+                                            val tmp = mut[idx - 1]
+                                            mut[idx - 1] = mut[idx]
+                                            mut[idx] = tmp
+                                            selectedImages = mut
+                                        },
+                                        modifier = Modifier.size(32.dp)
+                                    ) {
+                                        Icon(Icons.Rounded.ArrowUpward, contentDescription = "أعلى", tint = if (idx > 0) TextPrimary else TextMuted, modifier = Modifier.size(18.dp))
+                                    }
+                                    IconButton(
+                                        enabled = !isRunning && idx < selectedImages.lastIndex,
+                                        onClick = {
+                                            val mut = selectedImages.toMutableList()
+                                            val tmp = mut[idx + 1]
+                                            mut[idx + 1] = mut[idx]
+                                            mut[idx] = tmp
+                                            selectedImages = mut
+                                        },
+                                        modifier = Modifier.size(32.dp)
+                                    ) {
+                                        Icon(Icons.Rounded.ArrowDownward, contentDescription = "أسفل", tint = if (idx < selectedImages.lastIndex) TextPrimary else TextMuted, modifier = Modifier.size(18.dp))
+                                    }
+                                    IconButton(
+                                        enabled = !isRunning,
+                                        onClick = {
+                                            val mut = selectedImages.toMutableList()
+                                            mut[idx] = img.copy(rotationDeg = (img.rotationDeg + 90) % 360)
+                                            selectedImages = mut
+                                        },
+                                        modifier = Modifier.size(32.dp)
+                                    ) {
+                                        Icon(Icons.Rounded.RotateRight, contentDescription = "تدوير", tint = CyanAccent, modifier = Modifier.size(18.dp))
+                                    }
+                                    IconButton(
+                                        enabled = !isRunning,
+                                        onClick = {
+                                            val mut = selectedImages.toMutableList()
+                                            mut.removeAt(idx)
+                                            selectedImages = mut
+                                        },
+                                        modifier = Modifier.size(32.dp)
+                                    ) {
+                                        Icon(Icons.Rounded.Close, contentDescription = "حذف", tint = Color(0xFFF87171), modifier = Modifier.size(18.dp))
+                                    }
+                                }
+                            }
+                        }
                     }
-                    OptionCard(
-                        title = engine.labelAr,
-                        subtitle = if (engine == ExecutionEngine.SERVER_HYBRID) {
-                            "${engine.subtitleAr}\nالسيرفر: $serverUrl"
-                        } else {
-                            engine.subtitleAr
-                        },
-                        selected = selected,
-                        accent = CyanAccent,
-                        icon = icon,
-                        enabled = uiState !is CompressionUiState.Running,
-                        onClick = { executionEngine = engine }
-                    )
                 }
 
-                // 4. Quality Mode
-                SectionTitle("مستوى الضغط والجودة")
-                val availableModes = QualityMode.entries.filter {
-                    mediaKind == MediaKind.VIDEO || it != QualityMode.ULTRA_HEVC
-                }
-                availableModes.forEach { mode ->
-                    val selected = qualityMode == mode
-                    OptionCard(
-                        title = mode.labelAr,
-                        subtitle = mode.descriptionAr,
-                        selected = selected,
-                        accent = EmeraldAccent,
-                        icon = null,
-                        enabled = uiState !is CompressionUiState.Running,
-                        onClick = { qualityMode = mode }
-                    )
+                // 4. Compression Quality & Engine (only shown for compression tools)
+                if (selectedTool.isCompression) {
+                    SectionTitle("3. مستوى الضغط والجودة:")
+                    val availableModes = QualityMode.entries.filter {
+                        selectedTool == AppTool.COMPRESS_VIDEO || it != QualityMode.ULTRA_HEVC
+                    }
+                    availableModes.forEach { mode ->
+                        OptionCard(
+                            title = mode.labelAr,
+                            subtitle = mode.descriptionAr,
+                            selected = qualityMode == mode,
+                            accent = EmeraldAccent,
+                            icon = null,
+                            enabled = !isRunning,
+                            onClick = { qualityMode = mode }
+                        )
+                    }
+
+                    SectionTitle("4. مكان المعالجة:")
+                    ExecutionEngine.entries.forEach { engine ->
+                        val icon = if (engine == ExecutionEngine.ON_DEVICE) Icons.Rounded.PhoneAndroid else Icons.Rounded.CloudUpload
+                        OptionCard(
+                            title = engine.labelAr,
+                            subtitle = if (engine == ExecutionEngine.SERVER_HYBRID) {
+                                "${engine.subtitleAr}\nالسيرفر: $serverUrl"
+                            } else {
+                                engine.subtitleAr
+                            },
+                            selected = executionEngine == engine,
+                            accent = CyanAccent,
+                            icon = icon,
+                            enabled = !isRunning,
+                            onClick = { executionEngine = engine }
+                        )
+                    }
                 }
 
-                // 5. Action Button
-                val isRunning = uiState is CompressionUiState.Running
+                // 5. Primary Action Button
                 Button(
                     onClick = {
-                        val fileInfo = selectedFile ?: return@Button
-                        val uri = Uri.parse(fileInfo.uriString)
                         activeJob?.cancel()
                         activeJob = scope.launch {
                             uiState = CompressionUiState.Running(0.02f, "بدء العملية...")
                             try {
-                                val result = if (executionEngine == ExecutionEngine.SERVER_HYBRID) {
-                                    serverClient.compress(
-                                        serverBaseUrl = serverUrl,
-                                        inputUri = uri,
-                                        originalName = fileInfo.name,
-                                        originalSizeHint = fileInfo.sizeBytes,
-                                        kind = fileInfo.kind,
-                                        qualityMode = qualityMode
-                                    ) { p, msg ->
-                                        uiState = CompressionUiState.Running(p, msg)
-                                    }
-                                } else {
-                                    if (fileInfo.kind == MediaKind.VIDEO) {
-                                        videoCompressor.compress(
-                                            inputUri = uri,
-                                            originalName = fileInfo.name,
-                                            originalSizeHint = fileInfo.sizeBytes,
-                                            qualityMode = qualityMode
-                                        ) { p, msg ->
+                                val result = when (selectedTool) {
+                                    AppTool.IMAGES_TO_PDF -> {
+                                        imagesConverter.convert(selectedImages) { p, msg ->
                                             uiState = CompressionUiState.Running(p, msg)
                                         }
-                                    } else {
-                                        pdfCompressor.compress(
-                                            inputUri = uri,
-                                            originalName = fileInfo.name,
-                                            originalSizeHint = fileInfo.sizeBytes,
-                                            qualityMode = qualityMode
-                                        ) { p, msg ->
+                                    }
+                                    AppTool.PDF_TO_WORD -> {
+                                        val f = selectedFile!!
+                                        docConverter.pdfToWord(Uri.parse(f.uriString), f.name, f.sizeBytes) { p, msg ->
                                             uiState = CompressionUiState.Running(p, msg)
+                                        }
+                                    }
+                                    AppTool.WORD_TO_PDF -> {
+                                        val f = selectedFile!!
+                                        docConverter.wordToPdf(Uri.parse(f.uriString), f.name, f.sizeBytes) { p, msg ->
+                                            uiState = CompressionUiState.Running(p, msg)
+                                        }
+                                    }
+                                    AppTool.PPTX_TO_PDF -> {
+                                        val f = selectedFile!!
+                                        docConverter.pptxToPdf(Uri.parse(f.uriString), f.name, f.sizeBytes) { p, msg ->
+                                            uiState = CompressionUiState.Running(p, msg)
+                                        }
+                                    }
+                                    AppTool.PDF_TO_PPTX -> {
+                                        val f = selectedFile!!
+                                        docConverter.pdfToPptx(Uri.parse(f.uriString), f.name, f.sizeBytes) { p, msg ->
+                                            uiState = CompressionUiState.Running(p, msg)
+                                        }
+                                    }
+                                    AppTool.COMPRESS_VIDEO, AppTool.COMPRESS_PDF -> {
+                                        val f = selectedFile!!
+                                        if (executionEngine == ExecutionEngine.SERVER_HYBRID) {
+                                            serverClient.compress(
+                                                serverBaseUrl = serverUrl,
+                                                inputUri = Uri.parse(f.uriString),
+                                                originalName = f.name,
+                                                originalSizeHint = f.sizeBytes,
+                                                kind = f.kind,
+                                                qualityMode = qualityMode
+                                            ) { p, msg ->
+                                                uiState = CompressionUiState.Running(p, msg)
+                                            }
+                                        } else if (selectedTool == AppTool.COMPRESS_VIDEO) {
+                                            videoCompressor.compress(
+                                                inputUri = Uri.parse(f.uriString),
+                                                originalName = f.name,
+                                                originalSizeHint = f.sizeBytes,
+                                                qualityMode = qualityMode
+                                            ) { p, msg ->
+                                                uiState = CompressionUiState.Running(p, msg)
+                                            }
+                                        } else {
+                                            pdfCompressor.compress(
+                                                inputUri = Uri.parse(f.uriString),
+                                                originalName = f.name,
+                                                originalSizeHint = f.sizeBytes,
+                                                qualityMode = qualityMode
+                                            ) { p, msg ->
+                                                uiState = CompressionUiState.Running(p, msg)
+                                            }
                                         }
                                     }
                                 }
                                 uiState = CompressionUiState.Success(result)
                             } catch (t: Throwable) {
                                 uiState = CompressionUiState.Error(
-                                    t.localizedMessage ?: "حدث خطأ غير متوقع أثناء الضغط"
+                                    t.localizedMessage ?: "حدث خطأ غير متوقع"
                                 )
                             }
                         }
                     },
-                    enabled = selectedFile != null && !isRunning,
+                    enabled = canStart,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(54.dp),
@@ -388,16 +564,16 @@ fun PureShrinkScreen() {
                         disabledContentColor = TextMuted
                     )
                 ) {
-                    Icon(Icons.Rounded.Compress, contentDescription = null)
+                    Icon(toolIcon(selectedTool), contentDescription = null)
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = if (isRunning) "جاري الضغط..." else "ابدأ الضغط الآن",
+                        text = if (isRunning) "جاري التنفيذ..." else selectedTool.actionLabelAr,
                         fontWeight = FontWeight.Bold,
                         fontSize = 16.sp
                     )
                 }
 
-                // 6. Progress / Result / Error
+                // 6. Progress / Error / Result
                 AnimatedVisibility(visible = uiState is CompressionUiState.Running) {
                     val running = uiState as? CompressionUiState.Running
                     if (running != null) {
@@ -458,11 +634,7 @@ fun PureShrinkScreen() {
                                 modifier = Modifier.padding(16.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.ErrorOutline,
-                                    contentDescription = null,
-                                    tint = Color(0xFFF87171)
-                                )
+                                Icon(Icons.Rounded.ErrorOutline, contentDescription = null, tint = Color(0xFFF87171))
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Text(err.message, color = Color(0xFFFECACA), fontSize = 13.sp)
                             }
@@ -491,22 +663,14 @@ fun PureShrinkScreen() {
                                 verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.CheckCircle,
-                                        contentDescription = null,
-                                        tint = EmeraldAccent
-                                    )
+                                    Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = EmeraldAccent)
                                     Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = if (res.alreadyOptimized) {
-                                            "الملف مضغوط مسبقاً بأفضل حجم ممكن"
-                                        } else {
-                                            "تم توفير ${String.format(Locale.US, "%.1f", res.savedPercent)}% من المساحة!"
-                                        },
-                                        color = TextPrimary,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 16.sp
-                                    )
+                                    val headline = when {
+                                        !res.isCompressionResult -> "تم تجهيز الملف بنجاح!"
+                                        res.alreadyOptimized -> "الملف مضغوط مسبقاً بأفضل حجم ممكن"
+                                        else -> "تم توفير ${String.format(Locale.US, "%.1f", res.savedPercent)}% من المساحة!"
+                                    }
+                                    Text(headline, color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                                 }
 
                                 Row(
@@ -514,15 +678,11 @@ fun PureShrinkScreen() {
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     StatBox("الحجم الأصلي", FileHelper.formatBytes(res.originalSizeBytes))
-                                    StatBox("الحجم الجديد", FileHelper.formatBytes(res.compressedSizeBytes), EmeraldAccent)
+                                    StatBox("الحجم الناتج", FileHelper.formatBytes(res.compressedSizeBytes), EmeraldAccent)
                                     StatBox("الوقت", "${String.format(Locale.US, "%.1f", res.durationMs / 1000.0)} ث")
                                 }
 
-                                Text(
-                                    text = "المحرك: ${res.engineUsed}",
-                                    color = TextMuted,
-                                    fontSize = 11.sp
-                                )
+                                Text("الملف: ${res.outputFileName} • المحرك: ${res.engineUsed}", color = TextMuted, fontSize = 11.sp)
 
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -569,7 +729,7 @@ fun PureShrinkScreen() {
                                         modifier = Modifier.weight(1f),
                                         border = BorderStroke(1.dp, CardBorder)
                                     ) {
-                                        Icon(Icons.Rounded.OpenInNew, contentDescription = null, tint = TextMuted, modifier = Modifier.size(18.dp))
+                                        Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, tint = TextMuted, modifier = Modifier.size(18.dp))
                                         Spacer(modifier = Modifier.width(4.dp))
                                         Text("فتح", color = TextPrimary, fontSize = 13.sp)
                                     }
@@ -580,8 +740,6 @@ fun PureShrinkScreen() {
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
-                    }
-                }
             }
         }
 
@@ -602,6 +760,78 @@ fun PureShrinkScreen() {
 }
 
 @Composable
+private fun ToolGrid(
+    selectedTool: AppTool,
+    enabled: Boolean,
+    onSelect: (AppTool) -> Unit
+) {
+    val rows = AppTool.entries.chunked(2)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        rows.forEach { rowItems ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                rowItems.forEach { tool ->
+                    val isSelected = selectedTool == tool
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable(enabled = enabled) { onSelect(tool) },
+                        color = if (isSelected) EmeraldAccent.copy(alpha = 0.16f) else CardDark,
+                        border = BorderStroke(1.5.dp, if (isSelected) EmeraldAccent else CardBorder),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(vertical = 12.dp, horizontal = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Icon(
+                                imageVector = toolIcon(tool),
+                                contentDescription = null,
+                                tint = if (isSelected) EmeraldAccent else CyanAccent,
+                                modifier = Modifier.size(26.dp)
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = tool.titleAr,
+                                color = if (isSelected) TextPrimary else TextMuted,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp,
+                                textAlign = TextAlign.Center
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = tool.hintAr,
+                                color = TextMuted,
+                                fontSize = 10.sp,
+                                textAlign = TextAlign.Center,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+                if (rowItems.size == 1) {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+private fun toolIcon(tool: AppTool): ImageVector = when (tool) {
+    AppTool.COMPRESS_VIDEO -> Icons.Rounded.VideoFile
+    AppTool.COMPRESS_PDF -> Icons.Rounded.PictureAsPdf
+    AppTool.IMAGES_TO_PDF -> Icons.Rounded.Collections
+    AppTool.PDF_TO_WORD -> Icons.Rounded.Description
+    AppTool.WORD_TO_PDF -> Icons.Rounded.Article
+    AppTool.PPTX_TO_PDF -> Icons.Rounded.Slideshow
+    AppTool.PDF_TO_PPTX -> Icons.Rounded.CoPresent
+}
+
+@Composable
 private fun SectionTitle(title: String) {
     Text(
         text = title,
@@ -617,7 +847,7 @@ private fun OptionCard(
     subtitle: String,
     selected: Boolean,
     accent: Color,
-    icon: androidx.compose.ui.graphics.vector.ImageVector?,
+    icon: ImageVector?,
     enabled: Boolean,
     onClick: () -> Unit
 ) {
